@@ -158,12 +158,19 @@ final class Overlay {
         let underMouse = screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
         // Screens can be empty for a moment around sleep. An open switcher stays put.
         let showing = shown ? panel.screen : nil
-        guard let screen = showing ?? (prefs.mainDisplay ? screens.first : underMouse) ?? NSScreen.main ?? screens.first else { return }
+        // The screen whose windows these are, when each screen shows its own.
+        let only = Displays.only()
+        let chosen = only.flatMap { o in screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == o.id } }
+        guard let screen = showing ?? chosen ?? (prefs.mainDisplay ? screens.first : underMouse) ?? NSScreen.main ?? screens.first else { return }
         let area = screen.visibleFrame
         let thumbnails = Thumbs.shared.enabled
         let header = thumbnails && (prefs.titles || prefs.icons)
         let scale = screen.backingScaleFactor
-        let spaces = Spaces.arranged(Store.shared.spaceList, prefs.layout)
+        var spaces = Spaces.arranged(Store.shared.spaceList, prefs.layout)
+        // Only this screen's Spaces, when screens have Spaces of their own.
+        if let only, let identifier = Displays.spacesIdentifier(only.id), spaces.contains(where: { $0.display == identifier }) {
+            spaces = spaces.filter { $0.display == identifier }
+        }
         let grouped = (grid ?? !prefs.currentSpaceOnly) && !spaces.isEmpty
         let densest = screens.map(\.backingScaleFactor).max() ?? 2
         let largest = prefs.size * (grouped ? Self.groupedZoom : 1)

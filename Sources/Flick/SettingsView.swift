@@ -264,6 +264,7 @@ private struct WindowsPage: View {
     @AppStorage("currentSpaceOnly") private var currentSpaceOnly = true
     @AppStorage("showMinimized") private var showMinimized = true
     @AppStorage("showHidden") private var showHidden = true
+    @AppStorage("thisDisplayOnly") private var thisDisplayOnly = true
     @State private var ignored: [String] = []
 
     var body: some View {
@@ -281,6 +282,9 @@ private struct WindowsPage: View {
             Section("Include") {
                 Toggle("Minimized Windows", isOn: $showMinimized)
                 Toggle("Hidden Apps", isOn: $showHidden)
+                Toggle(isOn: $thisDisplayOnly) {
+                    Labelled("Only This Display", "With more than one display, each shows its own windows.")
+                }
             }
 
             Section {

@@ -415,6 +415,32 @@ final class SelfTest {
         if let original = display?.current, now != original { Spaces.jump(to: original) }
     }
 
+    /// Which screen each window belongs to, with made-up screens, and what this Mac has.
+    private func displayTest() {
+        let left = Displays.Screen(id: 1, bounds: CGRect(x: 0, y: 0, width: 1728, height: 1117))
+        let right = Displays.Screen(id: 2, bounds: CGRect(x: 1728, y: -300, width: 2560, height: 1440))
+        let both = [left, right]
+        func on(_ r: CGRect) -> String { Displays.owner(of: r, among: both).map { $0 == 1 ? "left" : "right" } ?? "none" }
+        say("window on the laptop screen: \(on(CGRect(x: 100, y: 100, width: 800, height: 600))), want left")
+        say("window on the big screen: \(on(CGRect(x: 2000, y: 0, width: 1200, height: 800))), want right")
+        say("window mostly on the big screen, hanging over: \(on(CGRect(x: 1500, y: 100, width: 1000, height: 600))), want right")
+        say("window mostly on the laptop, hanging over: \(on(CGRect(x: 1000, y: 100, width: 900, height: 600))), want left")
+        say("window off every screen, nearest the big one: \(on(CGRect(x: 4500, y: 200, width: 400, height: 300))), want right")
+        let here = Displays.screens()
+        say("this Mac: \(here.count) screen\(here.count == 1 ? "" : "s") with their own picture, so filtering is \(Displays.only() == nil ? "off" : "on")")
+        let all = Store.shared.snapshot.count
+        Switcher.shared.press(reverse: false, at: now())
+        usleep(300_000)
+        let shown = Switcher.shared.openItems.count
+        Switcher.shared.cancel()
+        let spaces = Set(Store.shared.visibleSpaces)
+        let local = Store.shared.snapshot.filter { $0.space == 0 || spaces.contains($0.space) }.count
+        say("⌘Tab lists \(shown) of \(all) windows; \(local) are on the current Spaces")
+        UserDefaults.standard.set(false, forKey: "thisDisplayOnly")
+        usleep(300_000)
+        say("setting off: filtering \(Displays.only() == nil ? "off" : "on")")
+    }
+
     /// The most-recent order with two windows of one app, when the app names its other
     /// window for a moment on the way. Only Flick's list is reordered, and put back.
     private func orderTest() {
@@ -1417,6 +1443,7 @@ final class SelfTest {
         if ProcessInfo.processInfo.environment["FLICK_INSTANTTEST"] != nil { instantTest(); return }
         if ProcessInfo.processInfo.environment["FLICK_HOVERTEST"] != nil { hoverTest(); return }
         if ProcessInfo.processInfo.environment["FLICK_ORDERTEST"] != nil { orderTest(); return }
+        if ProcessInfo.processInfo.environment["FLICK_DISPLAYTEST"] != nil { displayTest(); return }
         if let prefix = ProcessInfo.processInfo.environment["FLICK_OPENTEST"] { openTest(prefix); return }
         if ProcessInfo.processInfo.environment["FLICK_BENCH"] != nil {
             sleep(4)

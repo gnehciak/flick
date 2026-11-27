@@ -47,6 +47,7 @@ enum Prefs {
         var tint: NSColor?
         var highlight: NSColor?
         var mainDisplay = false
+        var thisDisplayOnly = true
         var menuBarIcon = true
         var earlySwitch = true
         var layout = SpaceLayout()
@@ -62,7 +63,7 @@ enum Prefs {
         "holdKey": 0, "delayMs": 0, "currentSpaceOnly": true, "showMinimized": true, "showHidden": true,
         "thumbnails": true, "titles": true, "appIcons": true, "tileSize": 1.0, "corners": 24.0,
         "clearGlass": true, "useTint": false, "tint": "0.0,0.0,0.0,0.25",
-        "useHighlight": false, "highlight": "0.0,0.48,1.0,1.0", "mainDisplay": false, "menuBarIcon": true, "earlySwitch": true, "swipeUp": false, "instantSpaces": true, "reducedMotion": false, "touchSwitch": true, "touchSensitivity": 1.0,
+        "useHighlight": false, "highlight": "0.0,0.48,1.0,1.0", "mainDisplay": false, "thisDisplayOnly": true, "menuBarIcon": true, "earlySwitch": true, "swipeUp": false, "instantSpaces": true, "reducedMotion": false, "touchSwitch": true, "touchSensitivity": 1.0,
     ]
 
     /// Most self tests promise not to move focus, and early switching would.
@@ -101,6 +102,7 @@ enum Prefs {
         v.tint = d.bool(forKey: "useTint") ? color(d.string(forKey: "tint")) : nil
         v.highlight = d.bool(forKey: "useHighlight") ? color(d.string(forKey: "highlight")) : nil
         v.mainDisplay = d.bool(forKey: "mainDisplay")
+        v.thisDisplayOnly = d.bool(forKey: "thisDisplayOnly")
         v.menuBarIcon = d.bool(forKey: "menuBarIcon")
         v.earlySwitch = testEarly ?? d.bool(forKey: "earlySwitch")
         v.swipeUp = ProcessInfo.processInfo.environment["FLICK_SWIPETEST"] != nil || d.bool(forKey: "swipeUp")

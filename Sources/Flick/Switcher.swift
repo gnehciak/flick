@@ -139,6 +139,10 @@ final class Switcher {
             let hidden = Set(Store.shared.spaceList.filter { prefs.layout.hidden.contains($0.key) }.map(\.id))
             items.removeAll { hidden.contains($0.home) }
         }
+        // With more than one screen, each shows its own windows.
+        if let only = Displays.only() {
+            items.removeAll { Displays.owner(of: $0.frame, among: only.screens) != only.id }
+        }
         return items
     }
 
