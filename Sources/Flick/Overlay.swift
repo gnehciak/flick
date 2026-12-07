@@ -997,11 +997,9 @@ final class Overlay {
         host.layer?.timeOffset = value
         CATransaction.commit()
         panel.alphaValue = opacity ?? alpha(value)
-        // See-through only for as long as it has to be: once the background has fully faded
-        // in, the WindowServer can stop drawing everything underneath, tiles still moving.
-        if !closing {
-            if value >= 0.9 { settleBackdrop() } else { unsettleBackdrop() }
-        }
+        // Going opaque costs the WindowServer a few frames, so it waits until nothing moves
+        // (land). Done at 0.9 it hitched the last frames of the opening.
+        if !closing, value < 0.9 { unsettleBackdrop() }
     }
 
     /// Lets go. A short curve of fixed length carries on at the finger's speed and comes
@@ -1026,9 +1024,13 @@ final class Overlay {
         let firstLength = first * Self.slowdown
         var fadeBegan: UInt64?
         var fadeSent = false
+        var lastTick: UInt64?
         let ticker = Ticker { [weak self] in
             guard let self else { return }
             guard self.closing else {
+                let at = now()
+                if let last = lastTick, ms(since: last) > 25 { Log.write(String(format: "opening frame gap %.0fms at %.2f", ms(since: last), self.progress)) }
+                lastTick = at
                 let t = min(ms(since: began) / 1000 / (settling * Self.slowdown), 1)
                 self.progress = start + distance * (1 - pow(1 - t, power))
                 self.show(self.progress)
@@ -1147,7 +1149,8 @@ final class Overlay {
 
     private func land(_ open: Bool) {
         if open {
-            endScrubState()
+            // Stays opaque if it already is: off and on again in one go is two redraws.
+            endScrubState(stayOpaque: true)
             panel.alphaValue = 1
             settleBackdrop()
             CATransaction.flush()
