@@ -460,6 +460,11 @@ final class SelfTest {
         func order() -> [CGWindowID] { store.testOrder.filter { [a, b, o].contains($0) } }
         func show() -> String { order().map { label[$0] ?? "?" }.joined(separator: ", ") }
 
+        // The reports are made up here, so the app's own answer has to agree with them.
+        var says: CGWindowID?
+        store.focusNow = { _, _ in says }
+        defer { store.focusNow = { _, tracker in tracker?.focusedNow() } }
+
         set([o, a, b])
         store.committed(b, pid: pair[1].pid)
         usleep(120_000); store.focused(a)
@@ -482,6 +487,14 @@ final class SelfTest {
         store.focused(a)
         usleep(400_000)
         say("a plain focus change still counts: \(show()), right \(order() == [a, o, b])")
+
+        // Chrome naming its other window well apart from the real one, with no Flick switch.
+        set([o, a, b])
+        says = b
+        store.focused(a); usleep(250_000); store.focused(b)
+        usleep(400_000)
+        say("the app names \(label[a]!) 250 ms before \(label[b]!), and says \(label[b]!) has focus: \(show()), right \(order() == [b, o, a])")
+        says = nil
 
         // The window list's idea of the app's top window mustn't overrule the window that
         // was picked, which is what put Chrome's other window back in front.

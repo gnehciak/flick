@@ -340,9 +340,19 @@ final class Store {
                 Log.write("order: \(Self.name(id, in: snapshot)) passed over, a newer report came in")
                 return
             }
-            if let left = promoteLocked(id, commit: false, pid: nil, at: arrived) { Thumbs.shared.refresh(left, after: 0.35) }
+            // Chrome coming forward names its other window for a moment, sometimes well apart
+            // from the real one. What it says now, once settled, is what counts.
+            var target = id
+            if let pid = snapshot.first(where: { $0.id == id })?.pid, let current = focusNow(pid, trackers[pid]), current != id {
+                Log.write("order: \(Self.name(id, in: snapshot)) was reported, but \(Self.name(current, in: snapshot)) has focus now")
+                target = current
+            }
+            if let left = promoteLocked(target, commit: false, pid: nil, at: arrived) { Thumbs.shared.refresh(left, after: 0.35) }
         }
     }
+
+    /// For the self test: what an app says has focus now, instead of asking it.
+    var focusNow: (pid_t, Tracker?) -> CGWindowID? = { _, tracker in tracker?.focusedNow() }
 
     private static let focusSettle = 0.15
     /// After Flick switches, the app's own reports of its other windows are only noise.
@@ -676,6 +686,15 @@ final class Tracker {
             AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &value)
             Log.write("woke \(pid) in \(String(format: "%.1f", ms(since: began)))ms")
         }
+    }
+
+    /// The window the app says has focus right now, asked directly.
+    func focusedNow() -> CGWindowID? {
+        guard !isSelf else { return nil }
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return Priv.windowID(of: value as! AXUIElement)
     }
 
     func reportFocusedWindow() {
