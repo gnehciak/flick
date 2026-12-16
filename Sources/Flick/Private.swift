@@ -61,6 +61,24 @@ enum Priv {
         _ = setSymbolicHotKey?(2, enabled)
     }
 
+    private static let hotKeyOn: (@convention(c) (Int32) -> Bool)? = load("SLSIsSymbolicHotKeyEnabled", "CGSIsSymbolicHotKeyEnabled")
+    private static let hotKeyValue: (@convention(c) (Int32, UnsafeMutablePointer<UInt16>, UnsafeMutablePointer<UInt16>, UnsafeMutablePointer<UInt32>) -> Int32)? =
+        load("SLSGetSymbolicHotKeyValue", "CGSGetSymbolicHotKeyValue")
+    private static let assignProcess: (@convention(c) (Int32, pid_t, UInt64) -> Int32)? = load("SLSProcessAssignToSpace", "CGSProcessAssignToSpace")
+
+    static func isSymbolicHotKeyOn(_ id: Int32) -> Bool { hotKeyOn?(id) ?? false }
+    static func setSymbolicHotKeyOn(_ id: Int32, _ on: Bool) { _ = setSymbolicHotKey?(id, on) }
+
+    /// The keys a system shortcut is set to, on or off.
+    static func symbolicHotKey(_ id: Int32) -> (key: CGKeyCode, flags: CGEventFlags)? {
+        var character: UInt16 = 0, key: UInt16 = 0, flags: UInt32 = 0
+        guard hotKeyValue?(id, &character, &key, &flags) == 0, key != 0xffff, flags != 0 else { return nil }
+        return (key, CGEventFlags(rawValue: UInt64(flags)))
+    }
+
+    /// Every window of a process, and any it opens later, on one Space. 0 clears it.
+    static func assign(_ pid: pid_t, to space: UInt64) -> Bool { assignProcess?(cid, pid, space) == 0 }
+
     static func isOrderedIn(_ window: CGWindowID) -> Bool {
         guard let orderedIn else { return true }
         var value: UInt8 = 0

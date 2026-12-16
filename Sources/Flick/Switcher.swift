@@ -404,6 +404,9 @@ enum Focuser {
         }
     }
 
+    /// Behind every switch already asked for, and ahead of the next.
+    static func inOrder(_ work: @escaping () -> Void) { q.async(execute: work) }
+
     static func jump(to space: UInt64) {
         q.async {
             Spaces.jump(to: space)
@@ -518,6 +521,7 @@ final class KeyTap: Thread {
 
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
         let start = now()
+        if event.getIntegerValueField(.eventSourceUserData) == Mover.mark { return .passUnretained(event) }
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }

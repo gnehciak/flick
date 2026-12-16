@@ -47,7 +47,7 @@ Menu bar icon > Settings, or open Flick from Applications. Changes apply straigh
 - **General:** the shortcut (⌘, ⌥ or ⌃ Tab; with ⌥ or ⌃ the system ⌘Tab stays on), the delay before the switcher shows, Early Switch, Open at Login and the menu bar icon. It also shows whether Accessibility and Screen Recording are allowed, with a button to each in System Settings.
 - **Appearance:** a miniature switcher with your own windows on your wallpaper, which follows glass, tint, highlight, size and corners as you change them. Window previews, titles, app icons, and which display it shows on.
 - **Windows:** what ⌘Tab shows, the current Space or all Spaces as a grid. S in the switcher flips between them for one time. Minimized windows, hidden apps and ignored apps. Only This Display, on by default: with more than one display (not mirrored), the switcher shows the windows on the display it opens on, each window belonging to the display that holds most of it, and the grid shows only that display's Spaces.
-- **Spaces:** your Spaces as the grid lays them out, with their names and apps. Organise… names, reorders and hides them and sets the columns. Reduced Motion fades the grid instead of zooming, and also follows System Settings. Instant Spaces, on by default, takes the system's sideways swipe between Spaces and jumps straight to the next one with no slide, as InstantSpaceSwitcher does; it warns if InstantSpaceSwitcher is also running. In the grid, drag a tile onto another Space to move the window there (macOS 27 and later, same display).
+- **Spaces:** your Spaces as the grid lays them out, with their names and apps. Organise… names, reorders and hides them and sets the columns. Reduced Motion fades the grid instead of zooming, and also follows System Settings. Instant Spaces, on by default, takes the system's sideways swipe between Spaces and jumps straight to the next one with no slide, as InstantSpaceSwitcher does; it warns if InstantSpaceSwitcher is also running. In the grid, drag a tile onto another Space to move the window there (macOS 27 and later, same display). On 27.3 and later an app's only window moves straight away, and one of several is carried there, which shows the Spaces sliding for about half a second.
 - **Gestures:** Three Finger Switch swipes sideways through windows, as on Windows: keep the fingers down to choose, lift to switch, add a fourth finger to cancel. Its preview marks where each step lands at the chosen sensitivity, and higher sensitivity means less finger travel. Swipe Up for Spaces opens the grid with three fingers up instead of Mission Control, following your fingers, and down closes it. The tab warns when the system's own trackpad gestures would get in the way.
 - **About:** the version, Buy Me a Coffee and the source code, the keys in the switcher, Reset All Settings and Quit.
 
@@ -73,7 +73,7 @@ Space switching and the swipe override build on [InstantSpaceSwitcher](https://g
 - Keys are handled on their own high-priority thread.
 - The overlay stays in the window list at zero alpha with its layers built, so showing it is an alpha change.
 - Focus goes straight to the WindowServer, so a hung app can't hold up a switch.
-- Windows on another Space are reached directly with bridged SkyLight operations, in about 15 ms at any distance, and otherwise with a zero-distance Dock swipe. Both come from [InstantSpaceSwitcher](https://github.com/jurplel/InstantSpaceSwitcher) (MIT). No slide either way. macOS 27 and later.
+- Windows on another Space are reached with a zero-distance Dock swipe, about 50 ms for the Space next door. Up to macOS 27.2 bridged SkyLight operations go there directly, in about 15 ms at any distance; from 27.3 the WindowManager rejects them, so Flick doesn't try. Both come from [InstantSpaceSwitcher](https://github.com/jurplel/InstantSpaceSwitcher) (MIT). No slide either way. macOS 27 and later.
 - Thumbnails and refreshes wait until after a switch.
 - A quick tap almost always goes to the previous window, so Early Switch brings it forward at the press. Esc puts the first window back, and tabbing further just moves on. It skips windows that are minimized, hidden or on another Space.
 
@@ -110,7 +110,7 @@ Flick turns the system ⌘Tab off while it runs and restores it on quit, on sign
 | `FLICK_SELFTEST=<report> FLICK_INSTANTTEST=1` | Instant Spaces with made-up sideways swipes, recording where each would go without jumping. Focus stays put. |
 | `FLICK_SELFTEST=<report> FLICK_OPENTEST=<prefix>` | The swipe's opening animation. Add `FLICK_SLOWOPEN=<n>` for frames. Focus stays put. |
 | `FLICK_SELFTEST=<report> FLICK_REDUCEDTEST=1` | Reduced Motion. Focus stays put. |
-| `FLICK_SELFTEST=<report> FLICK_MOVETEST=<fixture>` | Drags a throwaway window between Spaces. Focus stays put. |
+| `FLICK_SELFTEST=<report> FLICK_MOVETEST=<fixture>` | Drags throwaway windows between Spaces, for an app with one window and with two. The Spaces slide. Add `FLICK_MOVESHOTS=<folder>` for screenshots. |
 | `FLICK_SELFTEST=<report> FLICK_PICKTEST=<fixture>` | Clicks and drags in the grid with throwaway windows. Takes over focus. |
 | `FLICK_SELFTEST=<report> FLICK_JUMPTEST=1` | Swipes against direct Space jumps. Takes over the screen. |
 | `FLICK_SELFTEST=<report> FLICK_RECORDTEST=<mov>` | Films a cold and a warm click on another Space. Takes over the screen. |

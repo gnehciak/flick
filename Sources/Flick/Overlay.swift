@@ -427,19 +427,31 @@ final class Overlay {
         before[item.id] = tiles[current.index].root.frame
         moveBefore = before
         // Moving between displays could leave a window off screen, so it stays put for now.
-        if let target = groups.first(where: { $0.frame.contains(point) }), target.space != item.home,
-           spaces.first(where: { $0.id == target.space })?.display == spaces.first(where: { $0.id == item.space })?.display,
-           Priv.move(item.id, to: target.space) {
-            Log.write("moved \(item.appName) to \(target.title)")
-            Store.shared.schedule(after: 0.04)
-            Store.shared.lookAgainSoon()
+        guard let target = groups.first(where: { $0.frame.contains(point) }), target.space != item.home,
+              spaces.first(where: { $0.id == target.space })?.display == spaces.first(where: { $0.id == item.space })?.display else {
+            glideBack()
+            return
         }
-        // No change means it didn't move, or wasn't asked to, so it goes back.
-        let wait = target(of: point) == item.home ? 0 : 0.5
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-            guard let self, self.moveBefore != nil, self.shown else { return }
-            self.prepare(self.items, index: self.index, grid: true)
+        let name = target.title
+        Mover.move(item, to: target.space) { [weak self] moved in
+            if moved {
+                Log.write("moved \(item.appName) to \(name)")
+                Store.shared.schedule(after: 0.04)
+                Store.shared.lookAgainSoon()
+            }
+            // Still where it was dropped a moment later means it didn't move after all.
+            DispatchQueue.main.asyncAfter(deadline: .now() + (moved ? 0.5 : 0)) { self?.glideBack() }
         }
+    }
+
+    private func glideBack() {
+        guard moveBefore != nil, shown else { return }
+        prepare(items, index: index, grid: true)
+    }
+
+    /// While a window is carried to another Space under the grid, presses have to reach it.
+    func letMouseThrough(_ on: Bool) {
+        DispatchQueue.main.sync { takeMouse(!on && shown) }
     }
 
     private func target(of point: CGPoint) -> UInt64? { groups.first { $0.frame.contains(point) }?.space }

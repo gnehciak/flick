@@ -660,14 +660,29 @@ final class SelfTest {
     /// Dragging a throwaway window between Spaces, through the real mouse handlers. No real
     /// window is touched, and focus stays put.
     private func moveTest(_ path: String) {
-        launch(path, "FixC", 1)
-        defer { fixtures.forEach { $0.terminate() } }
-        guard waitFor(["FixC 1"]) else { say("fixture not seen"); return }
+        for item in Store.shared.snapshot where item.space == 0 || Store.shared.visibleSpaces.contains(item.space) {
+            guard item.pid != getpid(), !item.minimized, !item.hidden else { continue }
+            let began = now()
+            let p = Mover.wouldHold(item)
+            say("would hold \(item.appName) \(p.map { "\(Int($0.x - item.frame.minX)), \(Int($0.y - item.frame.minY)) of \(Int(item.frame.width))" } ?? "nowhere") found in \(Int(ms(since: began))) ms")
+        }
+        for windows in [1, 2] {
+            say("-- an app with \(windows) window\(windows == 1 ? "" : "s")")
+            moveRound(path, windows: windows)
+            fixtures.forEach { $0.terminate() }
+            usleep(700_000)
+        }
+    }
+
+    private func moveRound(_ path: String, windows: Int) {
+        let name = "FixC \(windows)"
+        launch(path, "FixC", windows)
+        guard waitFor([name]) else { say("fixture not seen"); return }
         usleep(500_000)
         Switcher.shared.openGrid()
         usleep(700_000)
-        defer { Switcher.shared.cancel() }
-        func index() -> Int? { Switcher.shared.openItems.firstIndex { $0.title == "FixC 1" } }
+        defer { Switcher.shared.cancel(); usleep(500_000) }
+        func index() -> Int? { Switcher.shared.openItems.firstIndex { $0.title == name } }
         func cells() -> [UInt64] { DispatchQueue.main.sync { Overlay.shared.sectionSpaces } }
         func inside(_ space: UInt64) -> Bool {
             DispatchQueue.main.sync {
@@ -675,29 +690,44 @@ final class SelfTest {
                 return Overlay.shared.sectionFrames[n].contains(Overlay.shared.tileFrame(i))
             }
         }
-        guard let i = index(), let id = Switcher.shared.openItems.first(where: { $0.title == "FixC 1" })?.id else { say("no tile"); return }
-        let home = Priv.spaces(of: id).first ?? 0
-        guard let away = cells().first(where: { $0 != home }), let cell = cells().firstIndex(of: away), let back = cells().firstIndex(of: home) else { say("no other cell"); return }
-        let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? ""
-        say("window on \(home), dragging to \(away)")
-
-        DispatchQueue.main.sync { Overlay.shared.simulateDrag(i, toCell: cell) }
-        var glided = 0
-        for _ in 0..<80 {
-            glided = max(glided, DispatchQueue.main.sync { Overlay.shared.gliding })
-            usleep(10_000)
+        func bounds(_ id: CGWindowID) -> CGRect {
+            let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]])?.first
+            return (info?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero
         }
-        say("tiles that glided after the drop: \(glided)")
-        say("after the drag: on \(Priv.spaces(of: id)), tile in new cell \(inside(away)), grid open \(Switcher.shared.isSticky), Space unchanged \(Store.shared.visibleSpaces.contains(home))")
-        say("window listed under the new Space: \(Store.shared.snapshot.first { $0.id == id }?.home == away)")
+        func here() -> UInt64 { Spaces.displays().first?.current ?? 0 }
+        func front() -> String { NSWorkspace.shared.frontmostApplication?.localizedName ?? "" }
+        guard let id = Switcher.shared.openItems.first(where: { $0.title == name })?.id else { say("no tile"); return }
+        let home = here(), app = front(), place = bounds(id), pointer = NSEvent.mouseLocation
+        let others = cells().filter { $0 != home }
+        guard others.count > 1 else { say("needs three Spaces"); return }
+        let sibling = Switcher.shared.openItems.first { $0.title == "FixC 1" && $0.id != id }?.id
 
-        if let j = index() { DispatchQueue.main.sync { Overlay.shared.simulateDrag(j, toCell: cell) } }
-        usleep(500_000)
-        say("dropped on its own cell: on \(Priv.spaces(of: id)), tile still there \(inside(away))")
-
-        if let j = index() { DispatchQueue.main.sync { Overlay.shared.simulateDrag(j, toCell: back) } }
-        usleep(800_000)
-        say("dragged back: on \(Priv.spaces(of: id)), tile home \(inside(home)), focus unchanged \((NSWorkspace.shared.frontmostApplication?.localizedName ?? "") == front)")
+        // Away, then between two Spaces you aren't on, then home.
+        for (what, to) in [("away", others[0]), ("from one other Space to another", others[1]), ("home again", home)] {
+            guard let i = index(), let n = cells().firstIndex(of: to) else { say("\(what): no tile"); return }
+            if windows == 2, let folder = ProcessInfo.processInfo.environment["FLICK_MOVESHOTS"] {
+                for k in 0..<8 {
+                    DispatchQueue.global().asyncAfter(deadline: .now() + 0.04 + Double(k) * 0.08) {
+                        let p = Process()
+                        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                        p.arguments = ["-x", "-t", "jpg", "\(folder)/\(to)-\(k).jpg"]
+                        try? p.run()
+                    }
+                }
+            }
+            let began = now()
+            DispatchQueue.main.sync { Overlay.shared.simulateDrag(i, toCell: n) }
+            var there = 0.0, settled = 0.0
+            while ms(since: began) < 3000, settled == 0 {
+                if there == 0, Priv.spaces(of: id) == [to] { there = ms(since: began) }
+                if there > 0, inside(to), here() == home { settled = ms(since: began) }
+                usleep(2000)
+            }
+            usleep(600_000)
+            let now = NSEvent.mouseLocation
+            say(String(format: "%@: there at %.0f ms, tile in its cell and screen home at %.0f ms", what, there, settled))
+            say("   on \(Priv.spaces(of: id)), want [\(to)]; same place on screen \(bounds(id) == place); sibling \(sibling.map { "\(Priv.spaces(of: $0))" } ?? "none"); grid open \(Switcher.shared.isSticky); screen home \(here() == home); same app in front \(front() == app); pointer back \(hypot(now.x - pointer.x, now.y - pointer.y) < 3)")
+        }
     }
 
     /// The three finger gesture, fed made-up finger positions. Ends every time by adding a
