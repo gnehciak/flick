@@ -839,9 +839,10 @@ final class SelfTest {
         usleep(150_000)
         Switcher.shared.press(reverse: false, at: now())
         usleep(200_000)
-        DispatchQueue.main.sync { Overlay.shared.testHover(over: 2) }
+        let pointed = Switcher.shared.openItems.count > 2 ? 2 : 0
+        DispatchQueue.main.sync { Overlay.shared.testHover(over: pointed) }
         usleep(60_000)
-        say("with ⌘Tab the pointer still selects: \(Switcher.shared.selectedIndex == 2)")
+        say("with ⌘Tab the pointer still selects: \(Switcher.shared.selectedIndex == pointed)")
         Switcher.shared.cancel()
         usleep(150_000)
 
