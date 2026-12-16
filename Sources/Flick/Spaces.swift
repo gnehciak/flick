@@ -86,7 +86,12 @@ enum Spaces {
     /// and the normal focus call brings the Space over with the system animation.
     /// The direct route, instead of swipes: 8 to 19 ms at any distance, against 44 to 170.
     /// Swipes are still there for full-screen Spaces, and if this ever doesn't land.
-    static var direct = true
+    /// From macOS 27.3 the WindowManager turns every one of these requests down without
+    /// an error, so trying only wastes the wait.
+    static var direct: Bool = {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        return (v.majorVersion, v.minorVersion) < (27, 3)
+    }()
 
     @discardableResult
     static func jump(to space: UInt64, timeout: Double = 250) -> Bool {
@@ -108,7 +113,9 @@ enum Spaces {
                     usleep(500)
                 }
             }
-            Log.write("direct jump didn't land, using swipes")
+            // Turned down here too. Don't make every later jump wait to find out.
+            direct = false
+            Log.write("direct jump didn't land, using swipes from now on")
         }
         guard isSupported,
               let from = display.spaces.firstIndex(of: display.current),
