@@ -117,8 +117,21 @@ Flick turns the system ⌘Tab off while it runs and restores it on quit, on sign
 | `FLICK_SELFTEST=<report> FLICK_TOUCHTEST=1` | The three finger gesture with made-up touches. Focus stays put. |
 | `FLICK_SELFTEST=<report> FLICK_HOVERTEST=1` | The outline following the pointer in the grid and the switcher, with made-up pointer positions. Focus stays put. |
 | `FLICK_SELFTEST=<report> FLICK_ORDERTEST=1` | Window order with two windows of one app, when the app names its other window for a moment, even well before the real one. Needs an app with two windows open. Only reorders Flick's list, and puts it back. Focus stays put. |
+| `FLICK_SELFTEST=<report> FLICK_UPDATETEST=<folder>` | The updater's steps on files in the folder: `good.zip` (signed, 1.2), `forged.zip` (signed ad hoc), `old/Flick.app` (built with `VERSION=1.1.9`). Changes nothing outside the folder. |
+| `FLICK_REPLACE=1 FLICK_UPDATENOW=1 FLICK_UPDATEFEED=<url>` on an older copy | A whole update from a made-up release: download, signature check, swap and restart. |
 | `FLICK_SELFTEST=<report> FLICK_DISPLAYTEST=1` | Which display each window belongs to, with made-up displays, and whether this Mac filters. Focus stays put. |
 | `FLICK_SELFTEST=<report> FLICK_BENCH=1` | Refresh and capture times, memory. Doesn't move focus. |
 | `FLICK_SNAPSHOT=<png>` | Screenshots the overlay. Add `FLICK_ALLSPACES=1` for the Spaces view. |
 | `FLICK_SETTINGSHOT=<png>` | Screenshots each Settings tab to `<png>-<tab>.png`. Add `FLICK_SETTINGSTAB=<tab>` for one. |
 | `FLICK_ORGANISERSHOT=<png>` | Screenshots the Spaces organiser. |
+
+## Updates
+
+Flick checks GitHub's latest release every six hours (Settings › About › Update Automatically). It downloads the release's `Flick.zip`, installs it only if it's signed with the same key as the running copy and claims the version the release does, swaps it in place and restarts. A release needs both files, so make it with:
+
+```bash
+./release.sh
+gh release create v<version> build/Flick.dmg build/Flick.zip
+```
+
+Bump `VERSION` and `BUILD_NUMBER` in `build.sh` first. The signing key in `.signing` must never change, or every copy out there stops accepting updates.

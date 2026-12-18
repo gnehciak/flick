@@ -19,7 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func applicationDidFinishLaunching(_ note: Notification) {
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
             .filter { $0.processIdentifier != getpid() }
-        if ProcessInfo.processInfo.environment["FLICK_REPLACE"] != nil {
+        // After an update the old copy is still quitting as this one starts.
+        if ProcessInfo.processInfo.environment["FLICK_REPLACE"] != nil || CommandLine.arguments.contains("--updated") {
             others.forEach { $0.terminate() }
             let start = now()
             while others.contains(where: { !$0.isTerminated }), ms(since: start) < 2000 { usleep(10_000) }
@@ -37,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         setupMainMenu()
         Overlay.shared.warmUp()
         Store.shared.start()
+        Updater.shared.start()
 
         if UserDefaults.standard.object(forKey: "openAtLogin") == nil {
             UserDefaults.standard.set(true, forKey: "openAtLogin")

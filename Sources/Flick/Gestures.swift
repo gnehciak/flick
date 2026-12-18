@@ -30,6 +30,8 @@ final class GestureTap: Thread {
     private static let progress: UInt32 = 124, velocityX: UInt32 = 129, velocityY: UInt32 = 130, phase: UInt32 = 132
 
     var isEnabled: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
+    /// Fingers on a swipe right now. Read from other threads only as a rough guide.
+    var isBusy: Bool { mode != .idle || sideways }
 
     /// Also on for Three Finger Switch, so a slanted sideways swipe can't set off the
     /// up and down gesture halfway through a switch.

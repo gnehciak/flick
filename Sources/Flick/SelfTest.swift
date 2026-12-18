@@ -1,5 +1,6 @@
 import Cocoa
 import Carbon
+import Security
 
 /// Drives real ⌘Tab key events through the system and records what happened.
 /// Only runs when launched with FLICK_SELFTEST=<report path>.
@@ -427,6 +428,56 @@ final class SelfTest {
         let now = Spaces.displays().first { $0.id == display?.id }?.current
         say("still on the same Space: \(now == display?.current)")
         if let original = display?.current, now != original { Spaces.jump(to: original) }
+    }
+
+    /// The updater's steps on files in `folder`: good.zip (signed, 1.2), forged.zip (the
+    /// same app signed ad hoc), old/Flick.app (1.1.9). Nothing outside the folder changes.
+    private func updateTest(_ folder: String) {
+        let base = URL(fileURLWithPath: folder)
+        let wait = DispatchSemaphore(value: 0)
+        func run(_ body: @escaping () async throws -> String) -> String {
+            var out = ""
+            Task {
+                do { out = try await body() } catch { out = "error: \(error.localizedDescription)" }
+                wait.signal()
+            }
+            wait.wait()
+            return out
+        }
+        say("1.2 newer than 1.1: \(Updater.isNewer("1.2", than: "1.1")), 1.10 than 1.9: \(Updater.isNewer("1.10", than: "1.9")), 1.2 than 1.2.0: \(Updater.isNewer("1.2", than: "1.2.0")), 1.1 than 1.2: \(Updater.isNewer("1.1", than: "1.2")), want true true false false")
+
+        let feed = base.appendingPathComponent("feed.json")
+        let release: [String: Any] = ["tag_name": "v1.2", "draft": false, "prerelease": false,
+                                      "assets": [["name": "Flick.dmg", "browser_download_url": "https://example.invalid/Flick.dmg"],
+                                                 ["name": "Flick.zip", "browser_download_url": base.appendingPathComponent("good.zip").absoluteString]]]
+        try? JSONSerialization.data(withJSONObject: release).write(to: feed)
+        say("feed: " + run { let r = try await Updater.latest(from: feed); return r.map { "\($0.version) at \($0.zip.lastPathComponent)" } ?? "none" } + ", want 1.2 at good.zip")
+        say("GitHub now: " + run { let r = try await Updater.latest(); return r.map { "\($0.version)" } ?? "no release with Flick.zip" })
+
+        let old = base.appendingPathComponent("old/Flick.app")
+        say("replace from a disk image: " + ((try? Updater.canReplace(URL(fileURLWithPath: "/Volumes/Flick/Flick.app"))) == nil ? "refused" : "allowed") + ", want refused")
+        say("replace the old copy: " + ((try? Updater.canReplace(old)) == nil ? "refused" : "allowed") + ", want allowed")
+
+        say("forged copy: " + run {
+            let app = try await Updater.download(base.appendingPathComponent("forged.zip"))
+            do { try Updater.verify(app, version: "1.2") } catch { return "refused (\(error.localizedDescription))" }
+            return "accepted"
+        } + ", want refused")
+        say("wrong version claimed: " + run {
+            let app = try await Updater.download(base.appendingPathComponent("good.zip"))
+            do { try Updater.verify(app, version: "1.3") } catch { return "refused" }
+            return "accepted"
+        } + ", want refused")
+        say("good copy: " + run {
+            let app = try await Updater.download(base.appendingPathComponent("good.zip"))
+            try Updater.verify(app, version: "1.2")
+            try Updater.replace(old, with: app)
+            let info = NSDictionary(contentsOf: old.appendingPathComponent("Contents/Info.plist"))
+            return "installed, old copy is now \(info?["CFBundleShortVersionString"] as? String ?? "?")"
+        } + ", want 1.2")
+        var code: SecStaticCode?
+        SecStaticCodeCreateWithPath(old as CFURL, [], &code)
+        say("installed copy's signature valid: \(code.map { SecStaticCodeCheckValidity($0, SecCSFlags(rawValue: kSecCSStrictValidate), nil) == errSecSuccess } ?? false)")
     }
 
     /// Which screen each window belongs to, with made-up screens, and what this Mac has.
@@ -1503,6 +1554,7 @@ final class SelfTest {
         if ProcessInfo.processInfo.environment["FLICK_ORDERTEST"] != nil { orderTest(); return }
         if ProcessInfo.processInfo.environment["FLICK_DISPLAYTEST"] != nil { displayTest(); return }
         if let prefix = ProcessInfo.processInfo.environment["FLICK_OPENTEST"] { openTest(prefix); return }
+        if let folder = ProcessInfo.processInfo.environment["FLICK_UPDATETEST"] { updateTest(folder); return }
         if ProcessInfo.processInfo.environment["FLICK_BENCH"] != nil {
             sleep(4)
             say(Store.shared.bench())

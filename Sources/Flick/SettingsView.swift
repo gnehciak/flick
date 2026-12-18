@@ -15,7 +15,7 @@ enum SettingsPage: Int, CaseIterable {
     static let width: CGFloat = 560
 
     var height: CGFloat {
-        [470, 650, 550, 810, 640, 610][rawValue]
+        [470, 650, 550, 810, 640, 700][rawValue]
     }
 
     var view: AnyView {
@@ -508,6 +508,8 @@ private func openTrackpadSettings() {
 
 private struct AboutPage: View {
     @AppStorage("holdKey") private var hold = 0
+    @AppStorage("autoUpdate") private var autoUpdate = true
+    @ObservedObject private var updater = Updater.shared
     @State private var confirmReset = false
 
     private var key: String { ["⌘", "⌥", "⌃"][min(max(hold, 0), 2)] }
@@ -546,6 +548,18 @@ private struct AboutPage: View {
                 }
             }
 
+            Section {
+                Toggle(isOn: $autoUpdate) {
+                    Labelled("Update Automatically", "New versions install in the background and Flick restarts.")
+                }
+                LabeledContent {
+                    Button("Check Now") { updater.check(install: true) }
+                        .disabled(busy)
+                } label: {
+                    Labelled("Updates", updateStatus)
+                }
+            }
+
             Section("In the Switcher") {
                 keys("Next, previous", "\(key) Tab   ⇧\(key) Tab")
                 keys("Switch", "Release \(key), Return")
@@ -571,6 +585,25 @@ private struct AboutPage: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Space names, the grid's order and ignored apps are cleared too.")
+        }
+    }
+
+    private var busy: Bool {
+        switch updater.state {
+        case .checking, .downloading, .installing: return true
+        default: return false
+        }
+    }
+
+    private var updateStatus: String {
+        switch updater.state {
+        case .checking: return "Checking…"
+        case .downloading(let v): return "Downloading \(v)…"
+        case .installing(let v): return "Installing \(v)…"
+        case .failed(let why): return why
+        case .upToDate, .idle:
+            guard let last = updater.lastCheck else { return "Not checked yet." }
+            return "Up to date. Checked \(last.formatted(.relative(presentation: .named)))."
         }
     }
 
