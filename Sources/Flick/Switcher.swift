@@ -438,13 +438,52 @@ enum Focuser {
                     let asked = now()
                     AXUIElementSetMessagingTimeout(ax, 0.25)
                     if item.minimized { AXUIElementSetAttributeValue(ax, kAXMinimizedAttribute as CFString, kCFBooleanFalse) }
-                    AXUIElementPerformAction(ax, kAXRaiseAction as CFString)
-                    Log.write("raise \(item.appName) answered in \(String(format: "%.1f", ms(since: asked)))ms")
+                    let result = AXUIElementPerformAction(ax, kAXRaiseAction as CFString)
+                    Log.write("raise \(item.appName) answered \(result.rawValue) in \(String(format: "%.1f", ms(since: asked)))ms")
                 }
             }
             Log.write("focus \(item.appName): space \(landed ? "ok" : "fallback") \(String(format: "%.2f", spaceDone))ms, front \(String(format: "%.2f", ms(since: start)))ms after release")
             if Log.path != nil { watchTop(item, from: start) }
+            focusCount += 1
+            let count = focusCount
+            q.asyncAfter(deadline: .now() + 0.3) { makeSure(item, count) }
         }
+    }
+
+    private static var focusCount = 0   // q only
+
+    /// The app can come forward with its window left behind another one: Messages did,
+    /// under Chrome on the same Space. Once the app is in front, its window has to be too.
+    private static func makeSure(_ item: Item, _ count: Int, tries: Int = 2) {
+        guard count == focusCount, tries > 0, !Switcher.shared.isActive,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == item.pid,
+              let top = topWindow(), top.id != item.id, top.present.contains(item.id) else { return }
+        Log.write("\(item.appName) came forward without its window (\(top.id) on top), raising it again")
+        if let psn = item.psn { Priv.front(psn: psn, window: item.id) }
+        // The element the list holds may be from before the window was rebuilt.
+        let app = AXUIElementCreateApplication(item.pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        var value: CFTypeRef?
+        if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
+           let window = (value as? [AXUIElement])?.first(where: { Priv.windowID(of: $0) == item.id }) {
+            AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
+            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        }
+        q.asyncAfter(deadline: .now() + 0.25) { makeSure(item, count, tries: tries - 1) }
+    }
+
+    /// The front window on screen, and every window that is on screen.
+    private static func topWindow() -> (id: CGWindowID, present: Set<CGWindowID>)? {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as NSArray? else { return nil }
+        var top: CGWindowID?
+        var present = Set<CGWindowID>()
+        for case let w as NSDictionary in list where (w[kCGWindowLayer] as? Int) == 0 {
+            guard let id = w[kCGWindowNumber] as? CGWindowID else { continue }
+            present.insert(id)
+            if top == nil, let b = w[kCGWindowBounds] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b),
+               r.width >= 100, r.height >= 100, (w[kCGWindowAlpha] as? Double ?? 1) > 0 { top = id }
+        }
+        return top.map { ($0, present) }
     }
 }
 
