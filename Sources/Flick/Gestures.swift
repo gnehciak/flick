@@ -77,6 +77,12 @@ final class GestureTap: Thread {
         if kind == Self.gesture { return mode == .idle && !sideways ? pass : nil }
         guard get(event, Self.hidType) == 23 else { return pass }
         let motion = get(event, Self.motion)
+        // A new up or down swipe means any sideways one is over, even if its end was missed.
+        if motion == 2, sideways, get(event, Self.phase) == 1 {
+            Log.write("instant spaces: sideways swipe never ended, letting it go")
+            sideways = false
+            sidewaysFired = false
+        }
         if motion == 1 || sideways {
             if get(event, Self.phase) == 1 { Log.write("instant spaces: swipe begins, from pid \(get(event, Self.source))") }
             return across(event, phase: get(event, Self.phase), getD)
@@ -131,8 +137,11 @@ final class GestureTap: Thread {
     /// does, so there's no slide to wait for.
     private func across(_ event: CGEvent, phase: Int64, _ getD: @convention(c) (CGEvent, UInt32) -> Double) -> Unmanaged<CGEvent>? {
         let pass = Unmanaged.passUnretained(event)
-        // Flick's own swipes, from a jump to a full-screen Space.
-        if Spaces.isPosting { return pass }
+        // Flick's own swipes, from a jump. Outside the self tests they carry Flick's pid and
+        // never reach here, so the trackpad's own events must not be passed over: on macOS
+        // 27.3 every jump is posted swipes, and skipping the real end of a sideways swipe
+        // left it open, so the next swipe up moved a Space instead.
+        if Spaces.isPosting, acceptPosted { return pass }
         switch phase {
         case 1:
             guard Prefs.current.instantSpaces, !Switcher.shared.isActive else { return pass }

@@ -167,12 +167,13 @@ enum Spaces {
 
     /// For the self test: a sideways swipe between Spaces. No amounts is a quick flick
     /// that only has a speed when the fingers lift.
-    static func postHorizontal(sign: Double, amounts: [Double] = [0.02, 0.08]) {
+    static func postHorizontal(sign: Double, amounts: [Double] = [0.02, 0.08], release: Bool = true) {
         _ = post(phase: 1, sign: sign, motion: 1, amount: 0, tap: .cghidEventTap)
         for amount in amounts {
             usleep(8000)
             _ = post(phase: 2, sign: sign, motion: 1, amount: amount, tap: .cghidEventTap)
         }
+        guard release else { return }
         usleep(8000)
         _ = post(phase: 4, sign: sign, motion: 1, amount: amounts.last ?? 0, tap: .cghidEventTap)
     }

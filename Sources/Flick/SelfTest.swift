@@ -402,6 +402,20 @@ final class SelfTest {
         say("quick flick, speed only: \(describe(taken()))")
         Spaces.postHorizontal(sign: 1, amounts: [0.02, 0.08, 0.3, 0.6, 0.9])
         say("a long swipe still moves one Space: \(describe(taken()))")
+        // A sideways swipe whose end never arrives, then three fingers up: the grid, not a Space.
+        d.set(true, forKey: "swipeUp")
+        usleep(300_000)
+        Spaces.postHorizontal(sign: 1, release: false)
+        let before = taken()
+        Spaces.postVertical(sign: Double(Prefs.current.swipeSign == 0 ? 1 : Prefs.current.swipeSign))
+        usleep(200_000)
+        let opened = Switcher.shared.isActive
+        let after = taken()
+        Switcher.shared.cancel()
+        usleep(200_000)
+        d.set(false, forKey: "swipeUp")
+        usleep(300_000)
+        say("sideways swipe with no end, then a swipe up: moved \(describe(before)), then \(describe(after)), grid open \(opened), want one step, then nothing, open true")
         // Anything not taken goes on to macOS, so nothing here is left untaken on purpose.
         d.set(false, forKey: "instantSpaces")
         d.set(false, forKey: "touchSwitch")
